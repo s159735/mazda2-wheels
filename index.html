@@ -170,7 +170,7 @@ const textures=new Map();
 function picture(d){return textures.get(d.model+d.finish)}
 async function faces(d){const t=await getImage(picture(d));return [t,t]}
 async function startStudio(){const sheet=await metalReady;for(const d of data){if(!picture(d))textures.set(d.model+d.finish,castFace(d,sheet,(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c}).toDataURL('image/png'))}
-drawGrid();details();pickCar(0)}
+drawGrid();details();pickCar(7)}
 function circle(ctx,r,color){ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()}
 function placeRim(ctx,d,s,k,img){
  const angled=Array.isArray(s.fr),[x,y]=k?s.rear:s.front;
@@ -185,9 +185,9 @@ function placeRim(ctx,d,s,k,img){
  circle(ctx,edge,shade);
  for(let j=1.015;j<edge-.01;j+=.039){ctx.strokeStyle='rgba(10,11,13,.32)';ctx.lineWidth=.011;ctx.beginPath();ctx.arc(0,0,j,0,Math.PI*2);ctx.stroke()}
  circle(ctx,1.013,'#08090a');
- ctx.drawImage(img,-1,-1,2,2);
+ ctx.save();circle(ctx,1,'#090909');ctx.clip();ctx.globalAlpha=angled?(k?.67:.77):.87;ctx.drawImage(img,-1,-1,2,2);ctx.restore();
  const glass=ctx.createLinearGradient(-.12,-1,.11,1);
- glass.addColorStop(0,angled?'#070911ac':'#0a0b1070');glass.addColorStop(.3,angled?'#090b113e':'#0a0b1030');glass.addColorStop(.77,'#10101608');glass.addColorStop(1,'#1414152e');
+ glass.addColorStop(0,angled?'#070911ac':'#0a0b1070');glass.addColorStop(.3,angled?'#090b113e':'#0a0b1042');glass.addColorStop(.77,'#1010161b');glass.addColorStop(1,'#1414152e');
  circle(ctx,1,glass);
  if(angled){let g=ctx.createLinearGradient(-1,0,1,0);g.addColorStop(0,'#0001');g.addColorStop(.72,'#0000');g.addColorStop(1,'#000a');circle(ctx,1,g)}
  ctx.restore();
@@ -335,6 +335,6 @@ list('sizes',b=>b.onclick=()=>{size=Number(b.dataset.size);if(size!==16&&$('fit'
 list('views',b=>b.onclick=()=>{view=Number(b.dataset.view);show()});
 document.addEventListener('keydown',e=>{if($('modal').open||/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
 $('footer').textContent='2026.12.16　｜　'+'WedsSport / BBS / ADVAN · '+unique(data.map(x=>x.id)).length+' 款 · '+data.length+' 筆尺寸與配色　　試裝圖為造型示意。庫存與實車適配需由店家確認。';
-$('five').onclick=()=>modal('灰色 Mazda2 · 17 吋七款','<img alt="17 吋七款比較" style="width:100%;margin-top:12px" src="Mazda2-17.jpg?v=7">');startStudio();if(location.hash==="#17")$("five").click();
+$('five').onclick=()=>modal('鋼鐵灰 Mazda2 · 17 吋七款','<img alt="17 吋七款比較" style="width:100%;margin-top:12px" src="Mazda2-17.jpg?v=46g">');startStudio();if(location.hash==="#17")$("five").click();
 
 </script></body></html>
