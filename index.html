@@ -26,7 +26,7 @@
 <button id="badge" title="查看配色與尺寸"></button>
 <div class="views" id="views"><button data-view="0" class="on">全車</button><button data-view="1">前輪</button><button data-view="2">後輪</button></div>
 </div>
-<div class="row control"><button id="five">17″ 七款比較</button><button id="before">看原圖</button><button id="pin">＋ 加入比較</button><button id="pair" hidden>並排對照</button><div class="spacer"></div><button id="prev" aria-label="上一款">‹</button><button id="next" aria-label="下一款">›</button></div>
+<div class="row control"><button id="five">原廠＋17″ 七款</button><button id="before">看原圖</button><button id="pin">＋ 加入比較</button><button id="pair" hidden>並排對照</button><div class="spacer"></div><button id="prev" aria-label="上一款">‹</button><button id="next" aria-label="下一款">›</button></div>
 </div>
 <div class="detail" id="detail"></div>
 </section>
@@ -215,7 +215,7 @@ async function show(){
  const cv=await render(freshCanvas(),cur,paint,view,original);
  if(id!==stamp)return;
  $('preview').getContext('2d').drawImage(cv,0,0);
- $('before').textContent=original?'回試裝':paint?'看原廠':'看原圖';
+ $('before').textContent=original?'回試裝':paint?'原廠雙色框':'看原圖';
  $('before').classList.toggle('on',original);
  $('badge').textContent=original?(paint?'原廠雙色 · 16″':'連結原圖 · 五孔示意'):nameOf(cur);
  $('preview').setAttribute('aria-label',cars[paint].color+' '+$('badge').textContent);
@@ -335,6 +335,6 @@ list('sizes',b=>b.onclick=()=>{size=Number(b.dataset.size);if(size!==16&&$('fit'
 list('views',b=>b.onclick=()=>{view=Number(b.dataset.view);show()});
 document.addEventListener('keydown',e=>{if($('modal').open||/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
 $('footer').textContent='2026.12.16　｜　'+'WedsSport / BBS / ADVAN · '+unique(data.map(x=>x.id)).length+' 款 · '+data.length+' 筆尺寸與配色　　試裝圖為造型示意。庫存與實車適配需由店家確認。';
-$('five').onclick=()=>modal('鋼鐵灰 Mazda2 · 17 吋七款','<img alt="17 吋七款比較" style="width:100%;margin-top:12px" src="Mazda2-17.jpg?v=46g">');startStudio();if(location.hash==="#17")$("five").click();
+$('five').onclick=()=>modal('鋼鐵灰 Mazda2 · 原廠 16 吋＋七款 17 吋','<img alt="原廠雙色框與七款 17 吋輪框比較" style="width:100%;margin-top:12px" src="Mazda2-17.jpg?v=stock8">');startStudio();if(location.hash==="#17")$("five").click();
 
 </script></body></html>
