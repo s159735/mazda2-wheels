@@ -170,7 +170,7 @@ const textures=new Map();
 function picture(d){return textures.get(d.model+d.finish)}
 async function faces(d){const t=await getImage(picture(d));return [t,t]}
 async function startStudio(){const sheet=await metalReady;for(const d of data){if(!picture(d))textures.set(d.model+d.finish,castFace(d,sheet,(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c}).toDataURL('image/png'))}
-drawGrid();details();pickCar(7,true)}
+drawGrid();details();pickCar(location.hash==="#street"?0:7,true)}
 function circle(ctx,r,color){ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()}
 function placeRim(ctx,d,s,k,img){
  const angled=Array.isArray(s.fr),[x,y]=k?s.rear:s.front;
@@ -192,6 +192,7 @@ function placeRim(ctx,d,s,k,img){
  if(angled){let g=ctx.createLinearGradient(-1,0,1,0);g.addColorStop(0,'#0001');g.addColorStop(.72,'#0000');g.addColorStop(1,'#000a');circle(ctx,1,g)}
  ctx.restore();
 }
+const factoryRim=getImage(getComputedStyle(document.querySelector('.factoryPhoto')).backgroundImage.split('"')[1]).then(img=>{const c=document.createElement('canvas');c.width=c.height=494;c.getContext('2d').drawImage(img,653,179,494,494,0,0,494,494);return c});
 async function render(canvas,d,i=paint,v=view,stock=false){
  const car=cars[i],angled=Array.isArray(car.fr),[image,rims]=await Promise.all([photo(i),stock?null:faces(d)]);
  const ctx=canvas.getContext('2d');ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
@@ -206,32 +207,32 @@ async function render(canvas,d,i=paint,v=view,stock=false){
    let sh=ctx.createRadialGradient(0,0,.08,0,0,1);sh.addColorStop(0,'#101016db');sh.addColorStop(.6,'#151519a6');sh.addColorStop(1,'#11111500');circle(ctx,1,sh);ctx.restore();
  }
  ctx.drawImage(image,0,0,car.w,car.h);
- if(!stock)rims.forEach((img,k)=>placeRim(ctx,d,car,k,img));
+ if(stock&&i===0){const f=await factoryRim;for(let k=0;k<2;k++)placeRim(ctx,{diameter:16},car,k,f)}else if(!stock)rims.forEach((img,k)=>placeRim(ctx,d,car,k,img));
  ctx.restore();return canvas
 }
 function freshCanvas(){const c=document.createElement('canvas');c.width=1712;c.height=840;return c}
 async function show(){
  const id=++stamp;
- $('oem').setAttribute('aria-pressed',String(original&&paint>0));
- $('oem').querySelector('em').textContent=original&&paint?'展示中':'看原廠';
+ $('oem').setAttribute('aria-pressed',String(original));
+ $('oem').querySelector('em').textContent=original?'展示中':'看原廠';
  $('detail').hidden=original;updateTile();
  const cv=await render(freshCanvas(),cur,paint,view,original);
  if(id!==stamp)return;
  $('preview').getContext('2d').drawImage(cv,0,0);
- $('before').textContent=original?'回試裝':paint?'原廠雙色框':'看原圖';
+ $('before').textContent=original?'回試裝':'原廠雙色框';
  $('before').classList.toggle('on',original);
- $('badge').textContent=original?(paint?'原廠雙色 · 16″':'連結原圖 · 五孔示意'):nameOf(cur);
+ $('badge').textContent=original?(paint?'原廠雙色 · 16″':'原廠雙色 · 16″ 合成示意'):nameOf(cur);
  $('preview').setAttribute('aria-label',cars[paint].color+' '+$('badge').textContent);
  list('views',b=>b.classList.toggle('on',Number(b.dataset.view)===view))
 }
 function pickCar(i,stockView=original){
- paint=i;original=stockView&&i>0;
+ paint=i;original=stockView;
  $('paints').innerHTML='<span>'+esc(cars[i].color)+'</span>'+cars.slice(0,5).map((x,k)=>{
  const col=/紅/.test(x.color)?['#fd6960','#b51419','#520309']:/白/.test(x.color)?['#fff','#ecebe5','#969696']:/天際/.test(x.color)?['#aeb9c4','#82909f','#515f70']:['#aaadb2','#585a5e','#25252a'];
  return '<button aria-label="'+esc(x.color)+'" title="'+esc(x.color)+'" class="'+(cars[i].color===x.color?'on':'')+'" style="background:'+(k?cssBg(col):'linear-gradient(135deg,#a8bf93,#475544 45%,#939397 46%,#55565c)')+'"></button>'
  }).join('');
  list('paints',(b,k)=>b.onclick=()=>pickCar(k&&i>4?cars.findIndex((x,j)=>j>4&&cars[k].color===x.color):k));
- $('angle').textContent=i>4?'看正側面':'看斜前方';
+ $('angle').disabled=i===0;$('angle').textContent=i===0?'正側面':i>4?'看正側面':'看斜前方';
  $('angle').onclick=()=>pickCar(cars.findIndex((x,j)=>(i>4?j<5:j>4)&&x.color===cars[i||1].color));show()
 }
 function fitChoice(x){return $('fit').value==='stock'?x.level>0&&x.diameter===16&&x.width<=6.5:x.level>=+$('fit').value}
@@ -313,7 +314,7 @@ function download(src,name){let a=document.createElement('a');a.href=src;a.downl
 function saveBoard(ds,arr){
  const c=document.createElement('canvas');c.width=1712;c.height=arr.length*957;const ctx=c.getContext('2d');
  arr.forEach((img,i)=>{const y=i*957;ctx.fillStyle='#151619';ctx.fillRect(0,y,1712,957);ctx.drawImage(img,0,y);
- ctx.fillStyle='#ffd09e';ctx.font='bold 40px Arial, Microsoft JhengHei';let d=ds[i];ctx.fillText(d?nameOf(d):paint?'原廠雙色 · 16″':'連結原圖 · 五孔示意',38,y+912,1010);ctx.fillStyle='#fff';ctx.font='30px Arial, Microsoft JhengHei';ctx.textAlign='right';ctx.fillText('MAZDA2   /   '+cars[paint].color+(d?'   /   '+d.size:''),1670,y+910,580);ctx.textAlign='left'});
+ ctx.fillStyle='#ffd09e';ctx.font='bold 40px Arial, Microsoft JhengHei';let d=ds[i];ctx.fillText(d?nameOf(d):paint?'原廠雙色 · 16″':'原廠雙色 · 16″ 合成示意',38,y+912,1010);ctx.fillStyle='#fff';ctx.font='30px Arial, Microsoft JhengHei';ctx.textAlign='right';ctx.fillText('MAZDA2   /   '+cars[paint].color+(d?'   /   '+d.size:''),1670,y+910,580);ctx.textAlign='left'});
  const name='Mazda2-'+cars[paint].color+'-'+(ds.length>1?'輪框比較':ds[0]?nameOf(ds[0]):'原圖')+'.png';
  const src=c.toDataURL('image/png');
  modal('儲存試裝圖','<img class="saveImg" alt="Mazda2 改裝示意圖"><div class="row"><button id="saveLocal" class="main">下載 PNG</button><span>也可長按或按右鍵儲存圖片</span></div>');
@@ -328,7 +329,7 @@ $('stock').onclick=()=>{const on=$('fit').value!=='stock';$('fit').value=on?'sto
 $('badge').onclick=()=>{if(original){original=false;show()}else $('detail').scrollIntoView({block:'nearest',behavior:'smooth'})};
 $('pin').onclick=()=>{pinned=pinned?null:cur;details();note(pinned?'已固定 '+pinned.series+'，選另一款後按「並排對照」':'已取消比較基準')};
 $('pair').onclick=compare;
-$('oem').onclick=()=>{view=0;pickCar(paint||7,true);$('preview').scrollIntoView({block:'nearest'})};
+$('oem').onclick=()=>{view=0;pickCar(paint,true);$('preview').scrollIntoView({block:'nearest'})};
 $('before').onclick=()=>{original=!original;show()};
 $('export').onclick=async()=>{const d=original?null:cur;saveBoard([d],[await render(freshCanvas(),cur)])};
 $('close').onclick=()=>$('modal').close();$('about').onclick=about;
