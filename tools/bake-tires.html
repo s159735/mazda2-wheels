@@ -55,7 +55,7 @@ void main(){vec3 sum=vec3(0);float al=0.;s=uint(gl_FragCoord.x)*1973u+uint(gl_Fr
   sum+=min(c,vec3(4.));}
  O_=vec4(sum*.5,al);}
 </script><script>
-const SP={'185/60 R16':0,'195/55 R16':0,'195/60 R16':0,'205/55 R16':0,'205/60 R16':0,'215/50 R17':0,'215/55 R17':0,'205/55 R17':0,'225/50 R17':0,'225/45 R17':0,'205/50 R17':0,'215/45 R17':0,'205/45 R17':0};
+const SP={'185/60 R16':0,'195/55 R16':0,'195/60 R16':0,'205/55 R16':0,'205/60 R16':0,'185/55 R16':0,'195/50 R16':0,'205/45 R16':0,'205/50 R16':0,'215/55 R16':0,'215/60 R16':0,'205/40 R17':0,'215/40 R17':0,'225/55 R17':0,'215/50 R17':0,'215/55 R17':0,'205/55 R17':0,'225/50 R17':0,'225/45 R17':0,'205/50 R17':0,'215/45 R17':0,'205/45 R17':0};
 const od=t=>{const [w,a,r]=t.match(/\d+/g).map(Number);return r*25.4+2*w*a/100},outer=t=>1.44*od(t)/628.4/((+t.slice(-2)*25.4+22)/(16*25.4+22));
 const V=[1,44.8/91.5,25.2/68.9],R=1000,cv=document.createElement('canvas');cv.width=cv.height=R;const gl=cv.getContext('webgl2');gl.getExtension('EXT_color_buffer_float');gl.getExtension('EXT_float_blend');gl.getExtension('OES_texture_float_linear');
 const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x};

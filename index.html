@@ -168,12 +168,16 @@ function startStudio(){
 drawGrid();details();pickCar(location.hash==="#street"?0:7,true)}
 function circle(ctx,r,color){ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()}
 // 胎規：寬、扁平比、輪徑。外徑 = 輪徑×25.4 + 2×寬×扁平比
-const TIRES={16:['185/60 R16','195/55 R16','195/60 R16','205/55 R16','205/60 R16'],17:['215/50 R17','215/55 R17','225/50 R17','205/55 R17','205/50 R17','225/45 R17','215/45 R17','205/45 R17']},STOCK_TIRE='185/60 R16';
+const TIRES={16:['185/60 R16','195/55 R16','195/60 R16','195/50 R16','185/55 R16','205/60 R16','205/55 R16','205/50 R16','205/45 R16','215/60 R16','215/55 R16'],17:['215/50 R17','215/55 R17','215/45 R17','215/40 R17','225/55 R17','225/50 R17','225/45 R17','205/55 R17','205/50 R17','205/45 R17','205/40 R17']},STOCK_TIRE='185/60 R16';
 const tireOD=t=>{const [w,a,r]=t.match(/\d+/g).map(Number);return r*25.4+2*w*a/100};
 const tirePick={16:TIRES[16][0],17:TIRES[17][0]};
-const tiresFor=d=>TIRES[d.diameter].filter(t=>!(d.width>6.5&&t===STOCK_TIRE)&&!(d.width<7&&/^2[12]5\/45/.test(t))),tireOf=d=>tiresFor(d).includes(tirePick[d.diameter])?tirePick[d.diameter]:tiresFor(d)[0];
+// 框寬限制（J）：太窄或太寬的組合不列出
+const RIM_MAX={'185/60 R16':6.5,'185/55 R16':6.5},RIM_MIN={'205/45 R16':6.5,'215/55 R16':6,'215/60 R16':6,'215/45 R17':7,'225/45 R17':7,'205/40 R17':7,'215/40 R17':7};
+const tiresFor=d=>TIRES[d.diameter].filter(t=>d.width<=(RIM_MAX[t]||9)&&d.width>=(RIM_MIN[t]||5)),tireOf=d=>tiresFor(d).includes(tirePick[d.diameter])?tirePick[d.diameter]:tiresFor(d)[0];
 const tireInfo=t=>{const [w,a]=t.match(/\d+/g).map(Number),od=tireOD(t),k=(od/tireOD(STOCK_TIRE)-1)*100;return {od,wall:w*a/100,pct:(k>=0?'+':'')+k.toFixed(1)+'%'}};
 const tireShots=new Map();
+// 斜角照片中原胎面的下緣：[車底線 y, 下緣折線, 漸層起點 x]，由照片透明度量得，單位為照片像素
+const treadFoot=[[797,[[884,800],[890,810],[896,820],[902,829],[908,836],[914,841],[920,845],[926,848],[932,850],[944,852],[962,854],[980,855],[992,855],[998,853],[1004,851],[1010,848],[1016,843]],988],[702,[[1311,703],[1314,710],[1320,725],[1326,735],[1332,741],[1338,745],[1344,747],[1356,748],[1368,749],[1386,749],[1392,747],[1398,744]],1378]];
 // 以輪心為準，把照片裡的輪胎等比縮放到新胎外徑；胎外的輪拱空隙平滑補回，車身不動
 function tirePhoto(i,image,q){
  if(Math.abs(q-1)<.0005)return image;
@@ -193,7 +197,17 @@ function tirePhoto(i,image,q){
    let al=0,R=0,G=0,B=0;for(let m=0;m<4;m++){const A=a[O[m]+3]*W[m];al+=A;R+=a[O[m]]*A;G+=a[O[m]+1]*A;B+=a[O[m]+2]*A}
    if(al){b[t]=R/al;b[t+1]=G/al;b[t+2]=B/al}b[t+3]=al
   }
-  g.putImageData(out,x0,y0)
+  g.putImageData(out,x0,y0);
+  // 斜角縮小時，車底線以下會露出原胎面，逐欄用胎底下方的地面往上補
+  if(angled&&q<1){
+   const [Y,E,F]=treadFoot[k],L=E[0][0],P=document.createElement('canvas');P.width=(E[E.length-1][0]-L)*K;P.height=(s.h-Y)*K;
+   const p=P.getContext('2d'),S=image.naturalWidth/s.w;p.drawImage(image,L*S,Y*S,P.width/K*S,P.height/K*S,0,0,P.width,P.height);
+   for(let e=1;e<E.length;e++){const [xa,ya]=E[e-1],[xb,yb]=E[e];for(let X=(xa-L)*K;X<(xb-L)*K;X++){const B=Math.round((ya+(yb-ya)*(X/K+L-xa)/(xb-xa)+4-Y)*K);p.clearRect(X,0,1,B);p.drawImage(P,X,B,1,1,X,0,1,B)}}
+   // 橫向柔化，避免陰影濃淡變成直條
+   const Q=document.createElement('canvas');Q.width=9;Q.height=P.height;const u=Q.getContext('2d');u.imageSmoothingQuality='high';u.drawImage(P,0,0,9,P.height);p.clearRect(0,0,P.width,P.height);p.imageSmoothingQuality='high';p.drawImage(Q,.5,0,8,P.height,0,0,P.width,P.height);
+   const m=(cv,op)=>{const v=cv.getContext('2d'),o=cv===P?0:1,G=v.createLinearGradient((F-L)*K+o*L*K,0,P.width+o*L*K,0);G.addColorStop(0,'#000');G.addColorStop(1,'#0000');v.save();v.globalCompositeOperation=op;v.fillStyle=G;v.fillRect(o*L*K,o*Y*K,P.width,P.height);v.restore()};
+   m(P,'destination-in');m(c,'destination-out');g.save();g.globalCompositeOperation='lighter';g.drawImage(P,L*K,Y*K);g.restore()
+  }
  }
  if(tireShots.size>5)tireShots.delete(tireShots.keys().next().value);
  tireShots.set(key,c);return c
@@ -321,7 +335,7 @@ function details(){
  $('detail').innerHTML='<div class="product"><button class="detailImg" id="zoom" aria-label="放大正面輪框圖"><img alt="正視輪框"></button><div><p class="eyebrow">'+esc(d.brand)+'</p><h3>'+esc(d.series)+'</h3><p class="version">'+esc(d.tag||d.size)+' · '+esc(d.color)+(d.code?' ('+esc(d.code)+')':'')+'</p><div class="colors" id="finishes">'+variants.map(v=>'<button title="'+esc(v.tag+' '+v.color)+'" aria-label="'+esc(v.tag+' '+v.color)+'" class="chip '+(d.i===v.i?'on':'')+'" style="background:'+cssBg([metals[v.finish][4],metals[v.finish][2],metals[v.finish][1]])+'"></button>').join('')+'</div></div><div class="actions"><button id="addfav" aria-pressed="'+fav.has(d.id)+'">'+(fav.has(d.id)?'♥ 已收藏':'♡ 收藏')+'</button>'+link(d.url,'看商品','link')+'</div></div>'+
  '<div class="config"><select title="輪框尺寸" id="spec" aria-label="個別輪框尺寸">'+sizes.map(s=>option(s,s,s===d.size)).join('')+'</select><select title="版本與配色" id="variant" aria-label="版本與配色">'+variants.map(v=>option(v.i,[v.tag,v.color,v.code].filter(Boolean).join(' · '),v.i===d.i)).join('')+'</select><select title="輪胎尺寸" id="tire" aria-label="輪胎尺寸">'+tiresFor(d).map(t=>option(t,'輪胎 '+t,t===tireOf(d))).join('')+'</select></div>'+
  '<div class="facts"><div class="tagline"><b class="'+status+'">'+esc(d.evidence)+'</b>'+(d.price?'<b>'+esc(d.price)+'</b><span>'+esc(d.stock)+'</span>':'')+'<span>'+tag+'</span><span>中心孔 '+(d.bore?d.bore+' mm':'待確認')+'</span><span>外緣估差 '+offset+'</span></div>'+
- '<p>'+esc(d.note)+'</p><p><b>輪胎 '+tireOf(d)+'</b>　外徑 '+tireInfo(tireOf(d)).od.toFixed(1)+' mm（比原廠 '+tireInfo(tireOf(d)).pct+'）・胎壁 '+tireInfo(tireOf(d)).wall.toFixed(0)+' mm'+(tireOf(d)===STOCK_TIRE?'，原廠尺寸':'，圖中已按實際比例變換'+(tireInfo(tireOf(d)).od>660?'。視覺加大示意，實車很可能磨到輪拱，不是安裝建議':tireInfo(tireOf(d)).od>630?'。外徑比原廠大，安裝前須確認輪拱與避震器間隙':''))+'</p><div class="tagline">'+[link(d.url,d.vendor),d.proof&&d.proof!==d.url?link(d.proof,'車型對照'):'',d.specUrl||d.fitUrl&&!d.proof&&d.fitUrl!==d.url?link(d.specUrl||d.fitUrl,'產品規格'):'',d.img?link(d.img,'商品參考照'):''].filter(Boolean).join('')+'</div></div>';
+ '<p>'+esc(d.note)+'</p><p><b>輪胎 '+tireOf(d)+'</b>　外徑 '+tireInfo(tireOf(d)).od.toFixed(1)+' mm（比原廠 '+tireInfo(tireOf(d)).pct+'）・胎壁 '+tireInfo(tireOf(d)).wall.toFixed(0)+' mm'+(tireOf(d)===STOCK_TIRE?'，原廠尺寸':'，圖中已按實際比例變換'+(tireInfo(tireOf(d)).od>660?'。視覺加大示意，實車很可能磨到輪拱，不是安裝建議':tireInfo(tireOf(d)).od>630?'。外徑比原廠大，安裝前須確認輪拱與避震器間隙':tireInfo(tireOf(d)).od<612?'。外徑比原廠小，底盤會略降、時速表會偏高，並須確認荷重指數不低於原廠胎':''))+'</p><div class="tagline">'+[link(d.url,d.vendor),d.proof&&d.proof!==d.url?link(d.proof,'車型對照'):'',d.specUrl||d.fitUrl&&!d.proof&&d.fitUrl!==d.url?link(d.specUrl||d.fitUrl,'產品規格'):'',d.img?link(d.img,'商品參考照'):''].filter(Boolean).join('')+'</div></div>';
  $('zoom').firstChild.src=picture(d);$('zoom').onclick=()=>zoom(d);
  list('finishes',(b,i)=>b.onclick=()=>changeSpec(variants[i]));
  $('variant').onchange=e=>changeSpec(data[+e.target.value]);
