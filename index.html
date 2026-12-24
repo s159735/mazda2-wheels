@@ -144,7 +144,7 @@ const forgedURL=(d,v=0)=>'rims/'+d.model.toLowerCase().replace(/[^a-z0-9]+/g,'-'
 function picture(d){return forgedURL(d)}
 const faceCache=new Map(),faceImage=u=>{if(!faceCache.has(u))faceCache.set(u,getImage(u).catch(e=>{faceCache.delete(u);throw e}));return faceCache.get(u)};
 async function faces(d,angled){if(angled)return Promise.all([faceImage(forgedURL(d,1)),faceImage(forgedURL(d,2))]);const t=await faceImage(picture(d));return [t,t]}
-// 17 吋專屬輪胎：3D 算圖的胎壁明暗，套上該車照片的胎色。outer 為胎外緣／框緣半徑比
+// 輪胎：3D 算圖的胎壁明暗，套上該車照片的胎色。outer 為胎外緣／框緣半徑比
 const tireImage=(t,v)=>faceImage('rims/tire-'+t.match(/\d+/g).join('-')+'-'+v+'.webp?v=1');
 const tireWalls=new Map();
 function tireWall(img,tire,outer,tone,angled,v){
@@ -236,7 +236,7 @@ ctx.drawImage(img,-1,-1,2,2);
 const factoryRim=getImage(getComputedStyle(document.querySelector('.factoryPhoto')).backgroundImage.split('"')[1]).then(img=>{const c=document.createElement('canvas');c.width=c.height=494;c.getContext('2d').drawImage(img,653,179,494,494,0,0,494,494);return c});
 async function render(canvas,d,i=paint,v=view,stock=false){
  const q=stock?1:tireOD(tireOf(d))/tireOD(STOCK_TIRE);
- const car=cars[i],angled=Array.isArray(car.fr),[image,rims,walls]=await Promise.all([photo(i),stock?null:faces(d,angled),stock||d.diameter!==17?[]:Promise.all([0,1].map(k=>tireImage(tireOf(d),angled?k+1:0)))]);
+ const car=cars[i],angled=Array.isArray(car.fr),[image,rims,walls]=await Promise.all([photo(i),stock?null:faces(d,angled),stock?[]:Promise.all([0,1].map(k=>tireImage(tireOf(d),angled?k+1:0)))]);
  const ctx=canvas.getContext('2d');ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
  let width=i===0?856:angled?1496:car.w,cx=i===0?428:angled?887:car.w/2,cy=i===0?243:angled?580:car.h/2;
  if(v){let [px,py]=v===1?car.front:car.rear;cx=px;cy=py;let R=angled?(v===1?car.fr[1]:car.rr[1])*1.42:car.r;width=R*6.65;cy-=R*.29;cx=Math.max(width/2,Math.min(car.w-width/2,cx));cy=Math.min(car.h-.246*width,cy)}
