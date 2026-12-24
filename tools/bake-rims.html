@@ -1,11 +1,12 @@
 <meta charset=utf-8><body style="margin:0;background:#1a1c1f;color:#fff;font:11px sans-serif"><div id=o style="display:grid;grid-template-columns:repeat(6,1fr);gap:3px"></div>
 <script type=x id=fs>#version 300 es
-precision highp float;out vec4 O;uniform vec2 res;uniform float seed,ct,st,N,rot,hub,dish,th,ridge;uniform vec2 W,SP,FL;uniform vec3 tone;uniform float metal,rough,coat;uniform vec3 lipc;uniform float lipm,fk,dw;uniform vec4 dec;
+precision highp float;out vec4 O;uniform vec2 res;uniform float seed,ct,st,N,rot,hub,dish,th,ridge;uniform vec2 W,SP,FL;uniform vec3 tone;uniform float metal,rough,coat;uniform vec3 lipc;uniform float lipm,fk,dw,lm,sm;uniform vec4 dec;
 const float PI=3.14159265;uint s;float rnd(){s=s*747796405u+2891336453u;uint w=((s>>((s>>28)+4u))^s)*277803737u;w=(w>>22)^w;return float(w)/4294967296.;}
 float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,d=b-a;return length(q-d*clamp(dot(q,d)/dot(d,d),0.,1.));}
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 float smax(float a,float b,float k){return -smin(-a,-b,k);}
 float cyl(vec3 p,float r,float z0,float z1,float e){vec2 q=vec2(length(p.xy)-r+e,abs(p.z-(z0+z1)*.5)-(z1-z0)*.5+e);return length(max(q,0.))+min(max(q.x,q.y),0.)-e;}
+float fork(float x){return clamp(sm>0.?(.5*(x+sqrt(x*x+sm)))/(.5*(1.+sqrt(1.+sm))):x,0.,1.);}
 float face(float u){float t=clamp((u-hub)/(.9-hub),0.,1.);return mix(-.05-dish*.17,-.028,t)-dish*.05*sin(t*PI);}
 // x:距離 y:材質 1漆面 2螺帽 3中心蓋 4碟盤 5卡鉗 6黑
 vec2 map(vec3 p){float r=length(p.xy);vec2 q=vec2(r,p.z);
@@ -13,13 +14,13 @@ vec2 map(vec3 p){float r=length(p.xy);vec2 q=vec2(r,p.z);
  rim=min(rim,min(seg(q,vec2(.885,-.2),vec2(.87,-.45)),seg(q,vec2(.87,-.45),vec2(.92,-.85)))-.014);
  float a=atan(p.y,p.x)-rot,pi=2.*PI/N;a-=pi*round(a/pi);float u=r*cos(a),v=abs(r*sin(a));
  float t=clamp((u-hub)/(.9-hub),0.,1.),hw=mix(W.x,W.y,t)+FL.x*exp(-max(0.,u-hub)/.06)+FL.y*exp(-max(0.,.9-u)/.05);
- float zt=face(u),cv=SP.y>0.?abs(v-mix(SP.x,SP.y,clamp((t-fk)/(1.-fk),0.,1.))):v;float dep=mix(th*1.35,th,t);
+ float zt=face(u),cv=SP.y>0.?abs(v-mix(SP.x,SP.y,fork((t-fk)/(1.-fk)))):v;float dep=mix(th*1.35,th,t);
  zt-=ridge*.32*(sqrt(cv*cv+6e-5)-.0077)+.013*pow(min(cv/hw,1.),2.);                       
  float depth=zt-p.z;hw+=.3*clamp(depth,0.,dep);
  vec2 b=vec2(cv-hw,abs(p.z-(zt-dep*.5))-dep*.5)+.009;float sp=length(max(b,0.))+min(max(b.x,b.y),0.)-.009;
- sp=max(sp,u<0.?.2:max(r-.925,.12-u));
+ sp=max(sp,u<0.?.2:max(r-(lm>0.?.86:.925),.12-u));
  float zh=face(hub);float hb=cyl(p,hub,-.34,zh,.022);
- float body=smin(hb,sp,.075);body=smin(body,rim,.03);
+ float body=smin(hb,sp,.075);if(lm>0.){vec2 g=abs(vec2(r-.846,p.z+.085))-vec2(.032,.047)+.008;body=smin(body,length(max(g,0.))+min(max(g.x,g.y),0.)-.008,.02);rim=min(rim,seg(q,vec2(.875,-.075),vec2(.94,-.064))-.013);}body=smin(body,rim,lm>0.?.008:.03);
  // 背面減重凹槽與鎖孔
  vec2 k=p.xy;float qa=PI*.25;vec2 l=abs(k)-vec2(.232*cos(qa));float ld=length(l);
  body=smax(body,-(max(ld-.053+.25*max(0.,-(p.z-zh+.03)),-(p.z-zh+.13))),.006);
@@ -27,6 +28,7 @@ vec2 map(vec3 p){float r=length(p.xy);vec2 q=vec2(r,p.z);
  vec2 res=vec2(body*.72,1.);
  vec2 h=abs(l);float hex=max(h.x*.866+h.y*.5,h.y)-.027;float nut=max(hex,abs(p.z-zh+.085)-.055);nut=smax(nut,length(vec3(l,p.z-zh+.075))-.05,.006);nut=min(nut,max(ld-.036,abs(p.z-zh+.118)-.008));if(nut<res.x)res=vec2(nut*.8,2.);
  float cap=cyl(p,.128,-.3,zh+.004,.012);cap=max(cap,length(p-vec3(0,0,zh-.795))-.80);cap=max(cap,-(abs(r-.108)-.003+max(0.,zh-.012-p.z)));if(cap<res.x)res=vec2(cap*.8,3.);
+ if(lm>0.){float ba=atan(p.y,p.x)-rot,bp_=PI/10.;ba-=bp_*(floor(ba/bp_)+.5);float bo=length(vec3(r-.846,ba*.846,(p.z+.034)*1.1))-.0175;if(bo<res.x)res=vec2(bo*.8,lm>1.5?2.:6.);}
  float val=length(vec2(length(p.xy-vec2(0,-.885))-.0,max(0.,abs(p.z+.045)-.02)))-.012;if(val<res.x)res=vec2(val,6.);
  float di=max(abs(p.z+.5)-.022,max(r-.66,.36-r));if(di<res.x)res=vec2(di*.8,4.);
  float hat=cyl(p,.36,-.52,-.4,.02);if(hat<res.x)res=vec2(hat,6.);
@@ -50,7 +52,7 @@ void main(){vec3 sum=vec3(0);float al=0.;s=uint(gl_FragCoord.x)*1973u+uint(gl_Fr
   for(int b=0;b<4;b++){float m;float t=march(o,d,m);if(t<0.){c+=w*(d.z>-.02||b>0&&o.z>-.2?env(d)*(d.z>-.02?1.:.05):vec3(.006));break;}
    vec3 p=o+d*t,n=nrm(p);if(dot(n,d)>0.)n=-n;float r=length(p.xy);vec3 al_=tone;float me=metal,ro=rough,co=coat;
    if(m>1.5&&m<2.5){al_=vec3(.4);me=1.;ro=.22;co=0.;}else if(m<3.5&&m>2.5){al_=vec3(.022);me=.1;ro=.3;co=.8;if(r>.106){al_=vec3(.55);me=1.;ro=.2;co=0.;}}else if(m<4.5&&m>3.5){al_=r>.625?vec3(.055,.045,.038):r<.385?vec3(.05,.04,.034):vec3(.17,.16,.15);me=1.;ro=.3;co=0.;}else if(m<5.5&&m>4.5){al_=vec3(.09,.09,.093);me=.6;ro=.6;co=.1;}else if(m>5.5){al_=vec3(.03);me=0.;ro=.6;co=.1;}
-   else {float fl=fract(sin(dot(floor(p.xy*260.),vec2(12.99,78.23)))*43758.5);n=normalize(n+metal*.035*(vec3(fl,fract(fl*17.),fract(fl*91.))-.5));if(lipm>0.&&r>.9&&p.z>-.1&&(lipm>1.5?r>.972:true)){al_=lipc;me=lipm>1.5&&lipm<2.5?0.:1.;ro=.16;co=.6;}if(p.z<-.24&&r>.8){al_*=.35;}if(dw>0.&&n.z>.8&&r>.46&&r<.84&&p.z>-.2){float da=atan(p.y,p.x)-dec.w;da-=2.*PI*round(da/(2.*PI));if(abs(da)<dw){al_=dec.rgb;me=0.;co=.6;}}}
+   else {float fl=fract(sin(dot(floor(p.xy*260.),vec2(12.99,78.23)))*43758.5);n=normalize(n+metal*.035*(vec3(fl,fract(fl*17.),fract(fl*91.))-.5));if(lipm>0.&&r>(lm>0.?.879:.9)&&p.z>-.12&&(lipm>1.5?r>.972:true)){al_=lipc;me=lipm>1.5&&lipm<2.5?0.:1.;ro=.16;co=.6;}if(p.z<-.24&&r>.8){al_*=.35;}if(dw>0.&&n.z>.8&&r>.46&&r<.84&&p.z>-.2){float da=atan(p.y,p.x)-dec.w;da-=2.*PI*round(da/(2.*PI));if(abs(da)<dw){al_=dec.rgb;me=0.;co=.6;}}}
    if(m>3.5&&m<4.5){n=normalize(n+vec3(p.xy/r,0)*(rnd()+rnd()-1.)*.32);}
    float F=.04+.96*pow(1.-max(0.,dot(n,-d)),5.);
    if(rnd()<co*F/(co*F+.5)*1.){w*=(co*F+.5)*1.;d=normalize(reflect(d,n)+.02*(cosd(n)));}
@@ -93,6 +95,16 @@ const PI1=Math.PI/180;Object.assign(M,{
  '57CR LIMITED RBC':{...M['57CR'],fin:[.24,.245,.26,1,.13,.4],dec:[.6,.7,.03,162*PI1],dw:.13},
  '57NR Limited':{...M['57NR'],fin:[.2,.205,.22,1,.15,.4],dec:[.6,.7,.03,18*PI1],dw:.4},
  '57NR LIMITED II':{...M['57NR'],dec:[.5,.03,.04,18*PI1],dw:.4}});
+// 2026-12 新增 17 吋款
+Object.assign(M,{
+ 'SA-25R':{n:10,w:[.036,.022],f:[.035,.022],dish:.13,th:.09,rot:90,hub:.27,ridge:.5},
+ 'SA-20R':{n:10,w:[.034,.018],sp:[0,.185],sm:.05,fk:.42,f:[.03,.02],dish:.13,th:.085,rot:90,hub:.27,ridge:.35},
+ 'LM':{n:10,w:[.038,.022],sp:[0,.165],sm:.05,fk:.3,f:[.02,.014],dish:.07,th:.08,rot:90,hub:.29,lip:'pol',lipOn:['gold','silver','graphite'],lm:1,fins:{gold:[.43,.325,.18,.8,.38,.45]}},
+ 'RG-R':{n:8,w:[.042,.021],sp:[0,.225],sm:.05,fk:.24,f:[.04,.016],dish:.1,th:.085,rot:67.5,hub:.3,lip:'pol',lipOn:['gold','blackpolish'],fins:{gold:[.43,.325,.18,.8,.38,.45]}},
+ 'RE-L2':{n:7,w:[.04,.023],sp:[.062,.18],f:[.05,.04],dish:.11,th:.085,rot:270,hub:.27,lip:'thin'},
+ '2x7FT':{n:7,w:[.056,.03],sp:[0,.215],sm:.05,fk:.3,f:[.035,.03],dish:.1,th:.085,rot:90,hub:.26},
+ 'TE37 SAGA S-plus 30TH STICKER':{...M['TE37 SONIC'],dish:.09,dec:[.03,.05,.3,0],dw:.12},
+ '57C6 TIME ATTACK EDITION':{...M['57C6 SPEC D'],dec:[.55,.02,.025,0],dw:.09}});
 const F={blackpolish:[.12,.125,.13,1,.24,.6],blue:[.02,.075,.3,.75,.3,.8],red:[.5,.018,.02,.35,.35,.9],silver:[.47,.48,.5,.95,.27,.55],bronze:[.225,.13,.072,.85,.34,.5],gold:[.56,.36,.12,.8,.36,.5],black:[.018,.018,.02,.25,.35,1],graphite:[.08,.084,.092,.8,.34,.6],grey:[.17,.18,.195,.85,.32,.65],white:[.42,.42,.415,0,.5,.9]};
 const V=[[1,0],[44.8/91.5],[25.2/68.9]].map(([c])=>[c,Math.sqrt(1-c*c)]);
 const cv=document.createElement('canvas'),R=640;cv.width=cv.height=R;const gl=cv.getContext('webgl2',{preserveDrawingBuffer:true,premultipliedAlpha:false});
@@ -101,7 +113,7 @@ const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShade
 const P=gl.createProgram();gl.attachShader(P,sh(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){gl_Position=vec4(vec2(gl_VertexID==1?3:-1,gl_VertexID==2?3:-1),0,1);}'));gl.attachShader(P,sh(gl.FRAGMENT_SHADER,document.getElementById('fs').textContent.trim()));gl.linkProgram(P);if(!gl.getProgramParameter(P,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(P));gl.useProgram(P);
 const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,R,R);const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tx,0);gl.getExtension('EXT_float_blend');gl.viewport(0,0,R,R);
 const U=(n,...v)=>gl['uniform'+v.length+'f'](gl.getUniformLocation(P,n),...v);
-async function bake(m,f,v,spp=60,red=false){const s=M[m],t=s.fin||F[f],[c,z]=V[v];U('res',R,R);U('ct',c);U('st',z);U('N',s.n);U('rot',s.rot*Math.PI/180);U('hub',s.hub);U('dish',s.dish);U('th',s.th);U('ridge',s.ridge||0);U('fk',s.fk||0);U('W',...s.w);U('SP',...(s.sp||[0,0]));U('FL',...s.f);U('tone',t[0],t[1],t[2]);U('metal',t[3]);U('rough',t[4]);U('coat',t[5]);U('lipc',...(red?[.6,.02,.02]:[.72,.73,.75]));U('lipm',red?2:s.lip==='thin'?3:s.lip&&f!=='silver'?1:0);U('dec',...(s.dec||[0,0,0,0]));U('dw',s.dw||0);
+async function bake(m,f,v,spp=60,red=false){const s=M[m],t=s.fin||s.fins?.[f]||F[f],[c,z]=V[v];U('res',R,R);U('ct',c);U('st',z);U('N',s.n);U('rot',s.rot*Math.PI/180);U('hub',s.hub);U('dish',s.dish);U('th',s.th);U('ridge',s.ridge||0);U('fk',s.fk||0);U('sm',s.sm||0);U('W',...s.w);U('SP',...(s.sp||[0,0]));U('FL',...s.f);U('tone',t[0],t[1],t[2]);U('metal',t[3]);U('rough',t[4]);U('coat',t[5]);U('lipc',...(red?[.6,.02,.02]:[.72,.73,.75]));U('lipm',red?2:s.lip==='thin'?3:s.lip&&(s.lipOn?s.lipOn.includes(f):f!=='silver')?1:0);U('lm',s.lm?(f==='silver'?2:1):0);U('dec',...(s.dec||[0,0,0,0]));U('dw',s.dw||0);
  gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
  for(let i=0;i<spp/2;i++){U('seed',i+1);gl.drawArrays(gl.TRIANGLES,0,3);if(i%6==5){gl.finish();await new Promise(r=>setTimeout(r))}}
  const b=new Float32Array(R*R*4);gl.readPixels(0,0,R,R,gl.RGBA,gl.FLOAT,b);const o=document.createElement('canvas');o.width=o.height=R;const g=o.getContext('2d'),im=g.createImageData(R,R),k=2/spp;
