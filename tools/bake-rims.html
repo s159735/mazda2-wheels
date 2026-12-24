@@ -105,6 +105,13 @@ Object.assign(M,{
  '2x7FT':{n:7,w:[.056,.03],sp:[0,.215],sm:.05,fk:.3,f:[.035,.03],dish:.1,th:.085,rot:90,hub:.26},
  'TE37 SAGA S-plus 30TH STICKER':{...M['TE37 SONIC'],dish:.09,dec:[.03,.05,.3,0],dw:.12},
  '57C6 TIME ATTACK EDITION':{...M['57C6 SPEC D'],dec:[.55,.02,.025,0],dw:.09}});
+// 2026-12 新增 16 吋款
+Object.assign(M,{
+ 'RP':{n:8,w:[.044,.024],sp:[0,.215],sm:.05,fk:.26,f:[.04,.03],dish:.07,th:.085,rot:90,hub:.29,fins:{gold:[.5,.345,.12,.75,.36,.6]}},
+ 'RG-F':{n:10,w:[.036,.02],sp:[0,.175],sm:.05,fk:.3,f:[.035,.016],dish:.08,th:.08,rot:90,hub:.29,lip:'pol',lipOn:['blackpolish'],fins:{gold:[.43,.325,.18,.8,.38,.45]}},
+ 'CE28 CLUB RACER':{...M['CE28N 8 SPOKE DESIGN'],lip:'pol',fin:[.06,.061,.055,.6,.5,.2]},
+ 'TE37KCR PROGRESSIVE MODEL':{...M['TE37 SONIC'],dish:.09,lip:'pol',lipOn:['black','blackpolish']},
+ 'TE37 SONIC 30TH STICKER':{...M['TE37 SONIC'],dec:[.03,.05,.3,0],dw:.12}});
 const F={blackpolish:[.12,.125,.13,1,.24,.6],blue:[.02,.075,.3,.75,.3,.8],red:[.5,.018,.02,.35,.35,.9],silver:[.47,.48,.5,.95,.27,.55],bronze:[.225,.13,.072,.85,.34,.5],gold:[.56,.36,.12,.8,.36,.5],black:[.018,.018,.02,.25,.35,1],graphite:[.08,.084,.092,.8,.34,.6],grey:[.17,.18,.195,.85,.32,.65],white:[.42,.42,.415,0,.5,.9]};
 const V=[[1,0],[44.8/91.5],[25.2/68.9]].map(([c])=>[c,Math.sqrt(1-c*c)]);
 const cv=document.createElement('canvas'),R=640;cv.width=cv.height=R;const gl=cv.getContext('webgl2',{preserveDrawingBuffer:true,premultipliedAlpha:false});
