@@ -145,7 +145,7 @@ function picture(d){return forgedURL(d)}
 const faceCache=new Map(),faceImage=u=>{if(!faceCache.has(u))faceCache.set(u,getImage(u).catch(e=>{faceCache.delete(u);throw e}));return faceCache.get(u)};
 async function faces(d,angled){if(angled)return Promise.all([faceImage(forgedURL(d,1)),faceImage(forgedURL(d,2))]);const t=await faceImage(picture(d));return [t,t]}
 // 輪胎：3D 算圖的胎壁明暗，套上該車照片的胎色。outer 為胎外緣／框緣半徑比
-const tireImage=(t,v)=>faceImage('rims/tire-'+t.match(/\d+/g).join('-')+'-'+v+'.webp?v='+(v?3:1));
+const tireImage=(t,v)=>faceImage('rims/tire-'+t.match(/\d+/g).join('-')+'-'+v+'.webp?v='+4);
 // 斜角時車身（保險桿、輪拱）沒有擋住輪胎的範圍，由照片量得，單位為照片像素
 const archEdge=[[[780,960],[780,813],[886,813],[889,793],[906,788.5],[909,782],[913.5,762.4],[914.4,752.2],[915.5,742.4],[916.7,732.9],[918.1,723.7],[919.7,714.8],[921.3,706.3],[923.0,697.9],[924.8,689.9],[926.7,682.2],[928.6,674.6],[930.8,667.4],[933.1,660.5],[935.5,653.8],[938.0,647.5],[940.5,641.3],[943.1,635.4],[945.8,629.7],[948.6,624.4],[951.4,619.1],[954.4,614.4],[957.4,609.6],[960.4,605.1],[963.6,600.9],[966.8,596.9],[970.0,593.1],[973.4,589.6],[976.8,586.3],[980.3,583.2],[983.8,580.7],[987.5,578.4],[991.2,576.4],[994.9,574.6],[998.7,573.3],[1002.6,572.2],[1006.5,571.5],[1010.5,571.0],[1014.4,571.1],[1018.4,571.5],[1022.5,572.4],[1026.4,573.8],[1030.4,575.7],[1034.3,578.3],[1038.2,581.2],[1041.9,584.6],[1045.6,588.5],[1049.2,592.8],[1052.6,597.6],[1055.8,603.1],[1058.8,608.9],[1061.7,615.1],[1064.2,621.9],[1066.5,628.9],[1068.6,636.2],[1070.4,643.7],[1072.0,651.5],[1073.2,659.5],[1074.1,667.6],[1074.9,675.7],[1075.2,684.0],[1075.4,692.1],[1075.4,700.1],[1075.5,708.0],[1075.4,715.9],[1080,760],[1200,960]],[[1200,900],[1200,698],[1300,697.5],[1344,691.5],[1347,686],[1348.5,677.5],[1350.1,670.2],[1351.2,663.6],[1352.4,657.3],[1353.4,651.5],[1354.4,645.9],[1355.5,640.7],[1356.5,635.6],[1357.5,630.7],[1358.4,626.0],[1359.3,621.4],[1360.1,616.7],[1360.9,612.2],[1361.7,607.6],[1362.6,603.1],[1363.5,598.8],[1364.6,594.6],[1365.7,590.6],[1366.9,586.8],[1368.2,583.1],[1369.5,579.6],[1370.9,576.3],[1372.4,573.1],[1373.8,569.9],[1375.3,566.9],[1376.8,563.7],[1378.4,560.5],[1380.0,557.6],[1381.7,555.0],[1383.5,552.5],[1385.3,550.3],[1387.2,548.3],[1389.2,546.5],[1391.2,544.9],[1393.2,543.5],[1395.3,542.2],[1397.4,541.5],[1399.6,540.8],[1401.8,540.4],[1404.1,540.4],[1406.4,540.8],[1408.7,541.4],[1411.0,542.5],[1413.2,544.2],[1415.4,546.5],[1417.5,549.1],[1419.6,552.3],[1421.6,555.7],[1423.6,559.2],[1425.6,562.9],[1427.4,567.4],[1429.1,572.0],[1520,610],[1520,900]]];
 const tireSpan=(tire,outer,s,v)=>{if(!v)return [-outer*1.02,outer*1.02];const [w,,d]=tire.match(/\d+/g).map(Number),c=v===1?s.fr[0]/s.fr[1]:s.rr[0]/s.rr[1];return [-(1.5+w/((d*25.4+22)/2)*Math.sqrt(1-c*c)/c),outer*1.02]};
@@ -159,8 +159,8 @@ function tireWall(img,tire,outer,tone,v,span){
  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const t=4*(j*N+i);if(!p[t+3])continue;
   const x=span[0]+(i+.5)*U,y=(j+.5-C)/R,r=Math.hypot(x,y),q=(r-1)/(outer-1);if(q<-.3){p[t+3]=0;continue}
   // 胎面離胎側越遠、越靠地面越暗
-  const up=-y/r,w=v?ss(.95,1.3,q):0,k=Math.pow(p[t]/avg,1.55-.45*w)*(1+w*(.55-1.05*ss(-.5,1.3,y)));
-  for(let m=0;m<3;m++){const side=(left[m]+right[m])/2,base=side+(up>0?top[m]-side:side-bottom[m])*up;p[t+m]=Math.max(5,base*.84*k)}
+  const up=-y/r,w=v?ss(.95,1.3,q):0,ex=1.5-.4*w,gain=1+w*(.75-.8*ss(-.4,1.4,y));
+  for(let m=0;m<3;m++){const side=(left[m]+right[m])/2,base=side+(up>0?top[m]-side:side-bottom[m])*up;p[t+m]=Math.max(5,base*.84*gain*Math.pow(p[t+m]/avg,ex))}
  }
  g.putImageData(im,0,0);if(tireWalls.size>12)tireWalls.delete(tireWalls.keys().next().value);tireWalls.set(key,c);return c
 }
@@ -389,6 +389,6 @@ list('sizes',b=>b.onclick=()=>{size=Number(b.dataset.size);if(size!==16&&$('fit'
 list('views',b=>b.onclick=()=>{view=Number(b.dataset.view);show()});
 document.addEventListener('keydown',e=>{if($('modal').open||/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
 $('footer').textContent='2026.12.24　｜　'+'WedsSport / BBS / ADVAN / RAYS / ENKEI / DG · '+unique(data.map(x=>x.id)).length+' 款 · '+data.length+' 筆尺寸與配色　　試裝圖為造型示意。庫存與實車適配需由店家確認。';
-$('five').onclick=()=>modal('鋼鐵灰 Mazda2 · 原廠 16 吋＋七款 17 吋','<img alt="原廠雙色框與七款 17 吋輪框比較" style="width:100%;margin-top:12px" src="Mazda2-17.jpg?v=rim3d6">');startStudio();if(location.hash==="#17")$("five").click();
+$('five').onclick=()=>modal('鋼鐵灰 Mazda2 · 原廠 16 吋＋七款 17 吋','<img alt="原廠雙色框與七款 17 吋輪框比較" style="width:100%;margin-top:12px" src="Mazda2-17.jpg?v=rim3d7">');startStudio();if(location.hash==="#17")$("five").click();
 
 </script></body></html>
