@@ -1,0 +1,81 @@
+<meta charset=utf-8><body style="margin:0;background:#777"><div id=o></div><script type=x id=fs>#version 300 es
+precision highp float;out vec4 O_;uniform vec2 res;uniform float seed,ct,st,O,Wd,T,S;uniform vec2 ux;uniform sampler2D H;
+const float PI=3.14159265;uint s;float rnd(){s=s*747796405u+2891336453u;uint w=((s>>((s>>28)+4u))^s)*277803737u;w=(w>>22)^w;return float(w)/4294967296.;}
+float bp(float x,float m,float w){x=(x-m)/w;return exp(-x*x);}
+float tex(float a,float q){return texture(H,vec2(a/(2.*PI)+.5,1.-q)).r;}
+float hf(vec3 p,float r){float q=clamp((r-1.)/(O-1.),-1.,1.),a=atan(p.x,p.y);
+ float z=-.03+.08*(1.-pow(abs(q-.45)/.5,2.5))+.02*bp(q,.08,.035)-.012*bp(q,.15,.02);
+ z-=.15*pow(clamp((q-.8)/.2,0.,1.),2.2);
+ if(q>0.&&q<1.)z+=.0075*tex(a,q);
+ z+=.02*smoothstep(-.75,-1.,p.y/O)*bp(q,.6,.3);
+ // 胎肩花紋塊與溝槽
+ float n=62.,k=a/(2.*PI)*n+q*.9,f=abs(fract(k)-.5);z-=.035*smoothstep(.07,.045,f)*smoothstep(.84,.89,q);
+ float f2=abs(fract(k*2.+.5)-.5);z-=.012*smoothstep(.06,.03,f2)*smoothstep(.9,.93,q);
+ z-=.012*bp(q,.835,.012);return z;}
+// 胎冠：弧面、四條縱溝、胎肩塊與細橫紋
+float crown(vec3 p,float r){float t=(p.z-.05+Wd*.5)/(Wd*.5),a=atan(p.x,p.y),R=O-.01*t*t-.05*pow(abs(t),7.),u=abs(t);
+ float g=smoothstep(.05,.03,abs(u-.2))+smoothstep(.05,.03,abs(u-.56));R-=.055*min(g,1.);
+ float k=a/(2.*PI)*62.+t*1.1,f=abs(fract(k)-.5);
+ if(u>.6)R-=.045*smoothstep(.1,.075,f);else if(u>.25)R-=.035*smoothstep(.075,.05,abs(fract(k+u*1.6)-.5));else R-=.022*smoothstep(.055,.035,abs(fract(k*.5)-.5));
+ R-=.01*smoothstep(.04,.02,abs(fract(k*2.+.25)-.5))*step(.25,u);return R;}
+float map(vec3 p){float r=length(p.xy);float d=(p.z-hf(p,r))*mix(.5,.26,smoothstep(1.+.75*(O-1.),1.+.85*(O-1.),r));d=max(d,(r-crown(p,r))*.6);d=max(d,.05-Wd-p.z);d=max(d,-p.y-O*.991);return max(d,.9-r);}
+vec3 env(vec3 d){float y=d.y;vec3 c=mix(vec3(.035),vec3(.16,.165,.175),smoothstep(-.1,.9,y));
+ c+=vec3(3.4,3.45,3.5)*smoothstep(.36,.42,y)*(1.-smoothstep(.86,.92,y))*smoothstep(-.35,.0,d.z)*(.55+.45*smoothstep(.9,.2,abs(d.x-.1)));
+ c+=vec3(2.6)*smoothstep(.13,.09,abs(d.x+.7))*smoothstep(-.3,-.1,y)*smoothstep(.62,.5,y);
+ c+=vec3(1.7)*smoothstep(.08,.05,abs(d.x-.66))*smoothstep(-.35,-.1,y)*smoothstep(.55,.4,y);
+ c+=vec3(.62,.6,.58)*smoothstep(-.18,-.5,y)*(1.-.5*smoothstep(-.6,-1.,y));
+ float f=smoothstep(.6,.95,d.z);c+=f*vec3(.1);c+=f*vec3(1.25)*smoothstep(-.06,.1,y+.3*d.x)*smoothstep(.62,.3,y);
+ c+=f*vec3(.95)*smoothstep(.05,.03,abs(y+.2+.3*d.x));return c;}
+
+vec3 nrm(vec3 p){vec2 e=vec2(.0011,0);return normalize(vec3(map(p+e.xyy)-map(p-e.xyy),map(p+e.yxy)-map(p-e.yxy),map(p+e.yyx)-map(p-e.yyx)));}
+float march(vec3 o,vec3 d){float t=0.;for(int i=0;i<260;i++){vec3 p=o+d*t;if(p.z>.12&&d.z>0.||p.z<-1.25||t>5.)return -1.;float h=map(p);if(h<.0006)return t;t+=h*.9;}return t;}
+float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
+float fb(vec2 p){return .5*vn(p)+.3*vn(p*2.1+7.)+.2*vn(p*4.3+3.);}
+// 使用痕跡：接地面磨成灰白、溝底積塵、胎壁薄塵與擦痕。回傳顏色，w 為光澤
+vec4 worn(vec3 p,vec3 n){float r=length(p.xy),q=(r-1.)/(O-1.),a=atan(p.x,p.y),t=(p.z-.05+Wd*.5)/(Wd*.5);
+ float rad=dot(n.xy,p.xy/r),base=O-.01*t*t-.05*pow(abs(t),7.),g=base-r;vec2 c=vec2(cos(a),sin(a))*9.;
+ vec3 al=vec3(.04);float gl=1.;vec3 dust=vec3(.17,.145,.115);
+ if(q>.86&&t<.8&&(rad>.35||g>.006)){
+  if(g<.008){float st=vn(vec2(p.z*170.,a*5.)),m=fb(c*2.+p.z*8.);al=vec3(.098,.095,.091)*(.72+.4*st+.35*m);gl=.45;}
+  else{al=mix(vec3(.007),dust*.32,smoothstep(.55,.8,fb(c*6.+p.z*20.))*.6);gl=.15;}
+ }else{float d=fb(c*1.3+q*3.)*.55+.45*fb(vec2(a*40.,q*9.));float film=smoothstep(.3,.66,d)*(.13+.42*smoothstep(.4,.95,q)+.3*bp(q,.13,.05));al=mix(al,dust,film);gl=1.-1.2*film;
+  float sc=smoothstep(.62,.72,vn(vec2(a*6.,q*75.)))*smoothstep(.5,.66,vn(vec2(a*2.6+5.,q*5.)))*smoothstep(.42,.6,q);al=mix(al,vec3(.12,.117,.11),sc*.8);gl*=1.-.6*sc;}
+ return vec4(al,max(gl,.1));}
+vec3 cosd(vec3 n){float a=rnd()*2.*PI,z=rnd()*2.-1.;return normalize(n+vec3(sqrt(1.-z*z)*vec2(cos(a),sin(a)),z)*.999);}
+void main(){vec3 sum=vec3(0);float al=0.;s=uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u+uint(seed)*26699u;rnd();rnd();
+ for(int k=0;k<2;k++){vec2 g0=(gl_FragCoord.xy+vec2(rnd(),rnd())-.5)/res,q=vec2(mix(ux.x,ux.y,g0.x),(g0.y*2.-1.)*O*1.02);
+  vec3 o=vec3((q.x-.11*T)/(1.+.11*S),q.y/(1.+.11*S),.11),e1=vec3((q.x+1.2*T)/(1.-1.2*S),q.y/(1.-1.2*S),-1.2),d=normalize(e1-o);vec3 w=vec3(1),c=vec3(0);
+  for(int b=0;b<3;b++){float t=march(o,d);if(t<0.){if(b>0)c+=w*env(d);break;}if(b==0)al+=.5;
+   vec3 p=o+d*t,n=nrm(p);if(dot(n,d)>0.)n=-n;float g=fract(sin(dot(floor(p.xy*420.),vec2(12.99,78.23)))*43758.5)-.5;vec4 mt=worn(p,n);n=normalize(n+.05*g);
+   float F=.045+.95*pow(1.-max(0.,dot(n,-d)),5.);
+   if(rnd()<.5){w*=2.*F*mt.w;d=normalize(reflect(d,n)+.42*(vec3(rnd(),rnd(),rnd())+vec3(rnd(),rnd(),rnd())-1.));if(dot(d,n)<0.)d=reflect(d,n);}
+   else{w*=2.*(1.-F)*mt.rgb;d=cosd(n);}
+   o=p+n*.003;}
+  sum+=min(c,vec3(4.));}
+ O_=vec4(sum*.5,al);}
+</script><script>
+const SP={'185/60 R16':0,'195/55 R16':0,'195/60 R16':0,'205/55 R16':0,'205/60 R16':0,'215/50 R17':0,'215/55 R17':0,'205/55 R17':0,'225/50 R17':0,'225/45 R17':0,'205/50 R17':0,'215/45 R17':0,'205/45 R17':0};
+const od=t=>{const [w,a,r]=t.match(/\d+/g).map(Number);return r*25.4+2*w*a/100},outer=t=>1.44*od(t)/628.4/((+t.slice(-2)*25.4+22)/(16*25.4+22));
+const V=[1,44.8/91.5,25.2/68.9],R=1000,cv=document.createElement('canvas');cv.width=cv.height=R;const gl=cv.getContext('webgl2');gl.getExtension('EXT_color_buffer_float');gl.getExtension('EXT_float_blend');gl.getExtension('OES_texture_float_linear');
+const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x};
+const P=gl.createProgram();gl.attachShader(P,sh(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){gl_Position=vec4(vec2(gl_VertexID==1?3:-1,gl_VertexID==2?3:-1),0,1);}'));gl.attachShader(P,sh(gl.FRAGMENT_SHADER,document.getElementById('fs').textContent.trim()));gl.linkProgram(P);gl.useProgram(P);
+const HT=gl.createTexture(),tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,R,R);const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tx,0);gl.viewport(0,0,R,R);
+const U=(n,v)=>gl.uniform1f(gl.getUniformLocation(P,n),v);
+// 胎壁浮雕高度圖：橫向為圓周、縱向為框緣到胎緣
+function relief(t){const c=document.createElement('canvas'),W=8192,h=512;c.width=W;c.height=h;const g=c.getContext('2d'),Oq=outer(t),pr=h/(Oq-1);g.fillStyle='#000';g.fillRect(0,0,W,h);
+ const line=(q,w,v)=>{g.fillStyle='rgb('+[v,v,v]+')';g.fillRect(0,h*(1-q)-w/2,W,w)};line(.21,5,190);line(.245,3,130);line(.735,5,190);line(.77,3,120);
+ g.fillStyle='#5a5a5a';for(let x=0;x<W;x+=11)g.fillRect(x,h*(1-.80),5,h*.035);
+ g.textBaseline='middle';g.textAlign='center';
+ const put=(s,a,q,size,v,wt=900)=>{const r=1+(Oq-1)*q,k=W/(2*Math.PI*r)/pr;g.save();g.translate((a/360+.5)*W,h*(1-q));g.scale(k,1);g.font=wt+' '+size+'px Arial';g.letterSpacing='6px';g.fillStyle='rgb('+[v,v,v]+')';g.fillText(s,0,0);g.restore()};
+ const z=t.replace(' R','R');for(const a of [-62,118])put(z,a,.5,118,255);for(const a of [62,-118])put('TUBELESS',a,.56,74,235),put('STEEL BELTED RADIAL',a,.38,42,200,700);
+ for(const a of [0,179.9])put('RADIAL  ·  ROTATION',a,.49,46,190,700);
+ g.filter='blur(1.3px)';g.drawImage(c,0,0);return c}
+async function bake(t,v,spp=300){const c=V[v],Oq=outer(t);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,HT);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,relief(t));gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+ gl.uniform2f(gl.getUniformLocation(P,'res'),R,R);const wd=+t.match(/\d+/)[0]/((+t.slice(-2)*25.4+22)/2),TT=v?Math.sqrt(1-c*c)/c:0;U('Wd',wd);U('T',TT);U('S',[0,.08,.045][v]);gl.uniform2f(gl.getUniformLocation(P,'ux'),v?-(1.5+wd*TT):-Oq*1.02,Oq*1.02);U('ct',c);U('st',Math.sqrt(1-c*c));U('O',Oq);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+ for(let i=0;i<spp/2;i++){U('seed',i+1);gl.drawArrays(gl.TRIANGLES,0,3);if(i%4==3){gl.finish();await new Promise(r=>setTimeout(r))}}
+ const b=new Float32Array(R*R*4);gl.readPixels(0,0,R,R,gl.RGBA,gl.FLOAT,b);const o=document.createElement('canvas');o.width=o.height=R;const g=o.getContext('2d'),im=g.createImageData(R,R),k=2/spp;
+ for(let y=0;y<R;y++)for(let x=0;x<R;x++){const a=4*((R-1-y)*R+x),d=4*(y*R+x),A=b[a+3]*k,z0=0;for(let m=0;m<3;m++)im.data[d+m]=A?255*Math.pow(Math.min(1,b[a+m]*k/A*1.6),1/2.2):0;im.data[d+3]=255*Math.min(1,A)}
+ g.putImageData(im,0,0);return o}
+const post=async(u,q)=>{for(let i=0;i<20;i++)try{return await fetch(u,q)}catch(e){await new Promise(r=>setTimeout(r,1500))}throw Error('post')};window.bakeAll=async(d='',vs=[0,1,2])=>{let n=0;for(const t in SP)if(t.endsWith(d))for(const v of vs){const c=await bake(t,v,360),b=await new Promise(r=>c.toBlob(r,'image/webp',.88));await post('http://127.0.0.1:8767/tire-'+t.toLowerCase().replace(/[^0-9]+/g,'-')+'-'+v+'.webp',{method:'POST',mode:'no-cors',body:b});n++}return n};
+</script>

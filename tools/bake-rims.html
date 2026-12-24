@@ -1,0 +1,115 @@
+<meta charset=utf-8><body style="margin:0;background:#1a1c1f;color:#fff;font:11px sans-serif"><div id=o style="display:grid;grid-template-columns:repeat(6,1fr);gap:3px"></div>
+<script type=x id=fs>#version 300 es
+precision highp float;out vec4 O;uniform vec2 res;uniform float seed,ct,st,N,rot,hub,dish,th,ridge;uniform vec2 W,SP,FL;uniform vec3 tone;uniform float metal,rough,coat;uniform vec3 lipc;uniform float lipm,fk,dw;uniform vec4 dec;
+const float PI=3.14159265;uint s;float rnd(){s=s*747796405u+2891336453u;uint w=((s>>((s>>28)+4u))^s)*277803737u;w=(w>>22)^w;return float(w)/4294967296.;}
+float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,d=b-a;return length(q-d*clamp(dot(q,d)/dot(d,d),0.,1.));}
+float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float smax(float a,float b,float k){return -smin(-a,-b,k);}
+float cyl(vec3 p,float r,float z0,float z1,float e){vec2 q=vec2(length(p.xy)-r+e,abs(p.z-(z0+z1)*.5)-(z1-z0)*.5+e);return length(max(q,0.))+min(max(q.x,q.y),0.)-e;}
+float face(float u){float t=clamp((u-hub)/(.9-hub),0.,1.);return mix(-.05-dish*.17,-.028,t)-dish*.05*sin(t*PI);}
+// x:距離 y:材質 1漆面 2螺帽 3中心蓋 4碟盤 5卡鉗 6黑
+vec2 map(vec3 p){float r=length(p.xy);vec2 q=vec2(r,p.z);
+ float rim=min(min(seg(q,vec2(.984,-.004),vec2(.962,-.012)),seg(q,vec2(.962,-.012),vec2(.938,-.062))),min(seg(q,vec2(.938,-.062),vec2(.905,-.082)),seg(q,vec2(.905,-.082),vec2(.885,-.2))))-.0135;
+ rim=min(rim,min(seg(q,vec2(.885,-.2),vec2(.87,-.45)),seg(q,vec2(.87,-.45),vec2(.92,-.85)))-.014);
+ float a=atan(p.y,p.x)-rot,pi=2.*PI/N;a-=pi*round(a/pi);float u=r*cos(a),v=abs(r*sin(a));
+ float t=clamp((u-hub)/(.9-hub),0.,1.),hw=mix(W.x,W.y,t)+FL.x*exp(-max(0.,u-hub)/.06)+FL.y*exp(-max(0.,.9-u)/.05);
+ float zt=face(u),cv=SP.y>0.?abs(v-mix(SP.x,SP.y,clamp((t-fk)/(1.-fk),0.,1.))):v;float dep=mix(th*1.35,th,t);
+ zt-=ridge*.32*(sqrt(cv*cv+6e-5)-.0077)+.013*pow(min(cv/hw,1.),2.);                       
+ float depth=zt-p.z;hw+=.3*clamp(depth,0.,dep);
+ vec2 b=vec2(cv-hw,abs(p.z-(zt-dep*.5))-dep*.5)+.009;float sp=length(max(b,0.))+min(max(b.x,b.y),0.)-.009;
+ sp=max(sp,u<0.?.2:max(r-.925,.12-u));
+ float zh=face(hub);float hb=cyl(p,hub,-.34,zh,.022);
+ float body=smin(hb,sp,.075);body=smin(body,rim,.03);
+ // 背面減重凹槽與鎖孔
+ vec2 k=p.xy;float qa=PI*.25;vec2 l=abs(k)-vec2(.232*cos(qa));float ld=length(l);
+ body=smax(body,-(max(ld-.053+.25*max(0.,-(p.z-zh+.03)),-(p.z-zh+.13))),.006);
+ body=smax(body,-(max(r-.135,-(p.z-zh+.02))),.008);
+ vec2 res=vec2(body*.72,1.);
+ vec2 h=abs(l);float hex=max(h.x*.866+h.y*.5,h.y)-.027;float nut=max(hex,abs(p.z-zh+.085)-.055);nut=smax(nut,length(vec3(l,p.z-zh+.075))-.05,.006);nut=min(nut,max(ld-.036,abs(p.z-zh+.118)-.008));if(nut<res.x)res=vec2(nut*.8,2.);
+ float cap=cyl(p,.128,-.3,zh+.004,.012);cap=max(cap,length(p-vec3(0,0,zh-.795))-.80);cap=max(cap,-(abs(r-.108)-.003+max(0.,zh-.012-p.z)));if(cap<res.x)res=vec2(cap*.8,3.);
+ float val=length(vec2(length(p.xy-vec2(0,-.885))-.0,max(0.,abs(p.z+.045)-.02)))-.012;if(val<res.x)res=vec2(val,6.);
+ float di=max(abs(p.z+.5)-.022,max(r-.66,.36-r));if(di<res.x)res=vec2(di*.8,4.);
+ float hat=cyl(p,.36,-.52,-.4,.02);if(hat<res.x)res=vec2(hat,6.);
+ float ca=atan(p.y,p.x)-2.85;ca-=2.*PI*round(ca/(2.*PI));vec3 cq=abs(vec3(r-.6,ca*.6,p.z+.44))-vec3(.05,.15,.04)-.12*vec3(0,smoothstep(.12,-.1,r-.6)*.3,0);float cal=length(max(cq,0.))+min(max(cq.x,max(cq.y,cq.z)),0.)-.062;if(cal<res.x)res=vec2(cal*.8,5.);
+ return res;}
+vec3 env(vec3 d){float y=d.y;vec3 c=mix(vec3(.035),vec3(.16,.165,.175),smoothstep(-.1,.9,y));
+ c+=vec3(3.4,3.45,3.5)*smoothstep(.36,.42,y)*(1.-smoothstep(.86,.92,y))*smoothstep(-.35,.0,d.z)*(.55+.45*smoothstep(.9,.2,abs(d.x-.1)));
+ c+=vec3(2.6)*smoothstep(.13,.09,abs(d.x+.7))*smoothstep(-.3,-.1,y)*smoothstep(.62,.5,y);
+ c+=vec3(1.7)*smoothstep(.08,.05,abs(d.x-.66))*smoothstep(-.35,-.1,y)*smoothstep(.55,.4,y);
+ c+=vec3(.62,.6,.58)*smoothstep(-.18,-.5,y)*(1.-.5*smoothstep(-.6,-1.,y));
+ float f=smoothstep(.6,.95,d.z);c+=f*vec3(.1);c+=f*vec3(1.25)*smoothstep(-.06,.1,y+.3*d.x)*smoothstep(.62,.3,y);
+ c+=f*vec3(.95)*smoothstep(.05,.03,abs(y+.2+.3*d.x));return c;}
+vec3 nrm(vec3 p){vec2 e=vec2(.0012,0);return normalize(vec3(map(p+e.xyy).x-map(p-e.xyy).x,map(p+e.yxy).x-map(p-e.yxy).x,map(p+e.yyx).x-map(p-e.yyx).x));}
+float march(vec3 o,vec3 d,out float m){float t=0.;m=0.;for(int i=0;i<130;i++){vec3 p=o+d*t;if(p.z>.06&&d.z>0.||t>4.||p.z<-.95)return -1.;vec2 h=map(p);if(h.x<.0007){m=h.y;return t;}t+=h.x;}return t<3.?t:-1.;}
+vec3 cosd(vec3 n){float a=rnd()*2.*PI,z=rnd()*2.-1.;return normalize(n+vec3(sqrt(1.-z*z)*vec2(cos(a),sin(a)),z)*.999);}
+void main(){vec3 sum=vec3(0);float al=0.;s=uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u+uint(seed)*26699u;rnd();rnd();
+ for(int k=0;k<2;k++){vec2 q=((gl_FragCoord.xy+vec2(rnd(),rnd())-.5)/res*2.-1.)*1.002;if(length(q)>1.)continue;al+=.5;
+  vec3 X=vec3(ct,0,st),C=vec3(-st,0,ct);vec3 o=X*q.x*ct+vec3(0,q.y,0)+C*0.,d=-C;
+  // 起點取在框緣平面 z=.05，避免被胎側截到
+  o+=C*((.05-o.z)/max(ct,.01));vec3 w=vec3(1),c=vec3(0);
+  for(int b=0;b<4;b++){float m;float t=march(o,d,m);if(t<0.){c+=w*(d.z>-.02||b>0&&o.z>-.2?env(d)*(d.z>-.02?1.:.05):vec3(.006));break;}
+   vec3 p=o+d*t,n=nrm(p);if(dot(n,d)>0.)n=-n;float r=length(p.xy);vec3 al_=tone;float me=metal,ro=rough,co=coat;
+   if(m>1.5&&m<2.5){al_=vec3(.4);me=1.;ro=.22;co=0.;}else if(m<3.5&&m>2.5){al_=vec3(.022);me=.1;ro=.3;co=.8;if(r>.106){al_=vec3(.55);me=1.;ro=.2;co=0.;}}else if(m<4.5&&m>3.5){al_=r>.625?vec3(.055,.045,.038):r<.385?vec3(.05,.04,.034):vec3(.17,.16,.15);me=1.;ro=.3;co=0.;}else if(m<5.5&&m>4.5){al_=vec3(.09,.09,.093);me=.6;ro=.6;co=.1;}else if(m>5.5){al_=vec3(.03);me=0.;ro=.6;co=.1;}
+   else {float fl=fract(sin(dot(floor(p.xy*260.),vec2(12.99,78.23)))*43758.5);n=normalize(n+metal*.035*(vec3(fl,fract(fl*17.),fract(fl*91.))-.5));if(lipm>0.&&r>.9&&p.z>-.1&&(lipm>1.5?r>.972:true)){al_=lipc;me=lipm>1.5&&lipm<2.5?0.:1.;ro=.16;co=.6;}if(p.z<-.24&&r>.8){al_*=.35;}if(dw>0.&&n.z>.8&&r>.46&&r<.84&&p.z>-.2){float da=atan(p.y,p.x)-dec.w;da-=2.*PI*round(da/(2.*PI));if(abs(da)<dw){al_=dec.rgb;me=0.;co=.6;}}}
+   if(m>3.5&&m<4.5){n=normalize(n+vec3(p.xy/r,0)*(rnd()+rnd()-1.)*.32);}
+   float F=.04+.96*pow(1.-max(0.,dot(n,-d)),5.);
+   if(rnd()<co*F/(co*F+.5)*1.){w*=(co*F+.5)*1.;d=normalize(reflect(d,n)+.02*(cosd(n)));}
+   else{w*=(co*F+.5)/.5*(1.-co*F);if(rnd()<me){w*=al_;vec3 h=reflect(d,n);d=normalize(h+ro*ro*2.2*(vec3(rnd(),rnd(),rnd())+vec3(rnd(),rnd(),rnd())-1.));if(dot(d,n)<0.)d=reflect(d,n);}else{w*=al_;d=cosd(n);}}
+   o=p+n*.003;if(b==3)c+=w*.02;}
+  sum+=min(c,vec3(6.));}
+ sum*=.5;O=vec4(sum/(1.+sum*.0),al);}
+</script><script>
+const M={ // dish 內凹、th 輻條厚度
+ 'SC24':{n:5,w:[.036,.03],sp:[.062,.185],f:[.02,.02],dish:.12,th:.085,rot:90,hub:.29},
+ 'SM87':{n:5,w:[.1,.05],f:[.05,.03],dish:.06,th:.1,rot:90,ridge:1.1,hub:.29},
+ 'RS':{n:8,w:[.034,.031],f:[.04,.03],dish:.12,th:.085,rot:67.5,hub:.29},
+ 'TE37 SONIC':{n:6,w:[.092,.083],f:[.05,.035],dish:.05,th:.1,rot:0,hub:.3},
+ 'CE28N 8 SPOKE DESIGN':{n:8,w:[.046,.024],f:[.045,.045],dish:.05,th:.085,rot:67.5,hub:.29},
+ 'ZE40':{n:10,w:[.032,.027],f:[.03,.025],dish:.12,th:.085,rot:90,hub:.285},
+ '57CR':{n:5,w:[.095,.073],f:[.05,.04],dish:.16,th:.1,rot:90,ridge:.25,hub:.29},
+ '57NR':{n:10,w:[.032,.029],f:[.025,.02],dish:.12,th:.085,rot:90,hub:.285},
+ 'RG-D2':{n:6,w:[.058,.05],f:[.065,.08],dish:.06,th:.09,rot:0,hub:.285,lip:'pol'},
+ 'GT BEYOND':{n:5,w:[.095,.08],f:[.06,.05],dish:.17,th:.1,rot:90,ridge:.2,hub:.29},
+ 'RG-4':{n:6,w:[.055,.045],f:[.06,.06],dish:.13,th:.09,rot:0,hub:.285},
+ 'RC3':{n:10,w:[.029,.025],f:[.03,.03],dish:.11,th:.08,rot:90,hub:.285}};
+Object.assign(M,{
+ 'SA-52R':{n:5,w:[.036,.029],sp:[.044,.1],f:[.035,.02],dish:.14,th:.1,rot:90,hub:.28,ridge:.2},
+ 'SA-99R':{n:9,w:[.058,.027],f:[.03,.02],dish:.12,th:.09,rot:90,hub:.28,ridge:.5},
+ 'SA-75R':{n:7,w:[.054,.042],f:[.065,.07],dish:.13,th:.09,rot:90,hub:.27},
+ 'SA-62R':{n:12,w:[.036,.021],f:[.02,.02],dish:.13,th:.085,rot:75,hub:.28,ridge:.5},
+ 'SA-27R':{n:7,w:[.046,.024],sp:[0,.24],fk:.3,f:[.035,.02],dish:.13,th:.085,rot:90,hub:.28},
+ 'SA-01R':{n:5,w:[.075,.03],sp:[0,.2],fk:.36,f:[.05,.025],dish:.14,th:.095,rot:90,hub:.28,ridge:.4},
+ 'RF':{n:5,w:[.036,.026],sp:[.04,.27],f:[.035,.025],dish:.12,th:.085,rot:90,hub:.28},
+ 'TC-4':{n:5,w:[.1,.088],f:[.05,.055],dish:.17,th:.105,rot:90,hub:.29}});
+const PI1=Math.PI/180;Object.assign(M,{
+ 'RZⅡ':{n:5,w:[.036,.024],sp:[.045,.27],f:[.035,.025],dish:.13,th:.085,rot:90,hub:.29,lip:'thin'},
+ 'G025':{n:5,w:[.045,.021],sp:[.012,.25],fk:.08,f:[.03,.02],dish:.13,th:.085,rot:90,hub:.27,lip:'thin',ridge:.3},
+ '57C6 SPEC D':{n:6,w:[.058,.047],f:[.07,.06],dish:.09,th:.09,rot:0,hub:.3,dec:[.75,.16,.05,Math.PI],dw:.09},
+ '57C6 SPEC M':{n:6,w:[.058,.047],f:[.07,.06],dish:.09,th:.09,rot:0,hub:.3,dec:[.03,.25,.6,Math.PI],dw:.09,fin:[.03,.031,.034,.4,.25,1]},
+ 'TE37 SONIC SL':{...M['TE37 SONIC'],lip:'pol',dec:[.35,.03,.04,0],dw:.13},
+ 'TE37 SONIC Black Shadow LTD.':{...M['TE37 SONIC'],fin:[.022,.021,.032,.5,.25,1]},
+ 'TE37 SONIC TIME ATTACK EDITION':{...M['TE37 SONIC']},
+ '57CR LIMITED OXZ':{...M['57CR']},
+ '57CR LIMITED RBC':{...M['57CR'],fin:[.24,.245,.26,1,.13,.4],dec:[.6,.7,.03,162*PI1],dw:.13},
+ '57NR Limited':{...M['57NR'],fin:[.2,.205,.22,1,.15,.4],dec:[.6,.7,.03,18*PI1],dw:.4},
+ '57NR LIMITED II':{...M['57NR'],dec:[.5,.03,.04,18*PI1],dw:.4}});
+const F={blackpolish:[.12,.125,.13,1,.24,.6],blue:[.02,.075,.3,.75,.3,.8],red:[.5,.018,.02,.35,.35,.9],silver:[.47,.48,.5,.95,.27,.55],bronze:[.225,.13,.072,.85,.34,.5],gold:[.56,.36,.12,.8,.36,.5],black:[.018,.018,.02,.25,.35,1],graphite:[.08,.084,.092,.8,.34,.6],grey:[.17,.18,.195,.85,.32,.65],white:[.42,.42,.415,0,.5,.9]};
+const V=[[1,0],[44.8/91.5],[25.2/68.9]].map(([c])=>[c,Math.sqrt(1-c*c)]);
+const cv=document.createElement('canvas'),R=640;cv.width=cv.height=R;const gl=cv.getContext('webgl2',{preserveDrawingBuffer:true,premultipliedAlpha:false});
+gl.getExtension('EXT_color_buffer_float');
+const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x};
+const P=gl.createProgram();gl.attachShader(P,sh(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){gl_Position=vec4(vec2(gl_VertexID==1?3:-1,gl_VertexID==2?3:-1),0,1);}'));gl.attachShader(P,sh(gl.FRAGMENT_SHADER,document.getElementById('fs').textContent.trim()));gl.linkProgram(P);if(!gl.getProgramParameter(P,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(P));gl.useProgram(P);
+const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,R,R);const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tx,0);gl.getExtension('EXT_float_blend');gl.viewport(0,0,R,R);
+const U=(n,...v)=>gl['uniform'+v.length+'f'](gl.getUniformLocation(P,n),...v);
+async function bake(m,f,v,spp=60,red=false){const s=M[m],t=s.fin||F[f],[c,z]=V[v];U('res',R,R);U('ct',c);U('st',z);U('N',s.n);U('rot',s.rot*Math.PI/180);U('hub',s.hub);U('dish',s.dish);U('th',s.th);U('ridge',s.ridge||0);U('fk',s.fk||0);U('W',...s.w);U('SP',...(s.sp||[0,0]));U('FL',...s.f);U('tone',t[0],t[1],t[2]);U('metal',t[3]);U('rough',t[4]);U('coat',t[5]);U('lipc',...(red?[.6,.02,.02]:[.72,.73,.75]));U('lipm',red?2:s.lip==='thin'?3:s.lip&&f!=='silver'?1:0);U('dec',...(s.dec||[0,0,0,0]));U('dw',s.dw||0);
+ gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+ for(let i=0;i<spp/2;i++){U('seed',i+1);gl.drawArrays(gl.TRIANGLES,0,3);if(i%6==5){gl.finish();await new Promise(r=>setTimeout(r))}}
+ const b=new Float32Array(R*R*4);gl.readPixels(0,0,R,R,gl.RGBA,gl.FLOAT,b);const o=document.createElement('canvas');o.width=o.height=R;const g=o.getContext('2d'),im=g.createImageData(R,R),k=2/spp;
+ for(let y=0;y<R;y++)for(let x=0;x<R;x++){const a=4*((R-1-y)*R+x),d=4*(y*R+x),A=b[a+3]*k;for(let j=0;j<3;j++){let q=A?b[a+j]*k/A*.92:0;q=q*(2.51*q+.03)/(q*(2.43*q+.59)+.14);im.data[d+j]=255*Math.pow(Math.min(1,q),1/2.2)}im.data[d+3]=255*A}
+ g.putImageData(im,0,0);return o}
+
+window.slug=(m,f,z)=>(m.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+f+(z?'-red':''));
+const post=async(u,q)=>{for(let i=0;i<20;i++)try{return await fetch(u,q)}catch(e){await new Promise(r=>setTimeout(r,1500))}throw Error('post')};window.bakeAll=async list=>{let n=0;for(const [m,f,red] of list)for(const v of [0,1,2]){const c=await bake(m,f,v,v?500:400,red);const b=await new Promise(r=>c.toBlob(r,'image/webp',.9));await post('http://127.0.0.1:8767/'+slug(m,f,red)+'-'+v+'.webp',{method:'POST',mode:'no-cors',body:b});n++}return n}
+// 從 index.html 讀出用到的型號與配色；only 可給型號陣列，只重算那幾款
+window.bakeSite=async only=>{const h=await (await fetch('../index.html')).text(),m=h.match(/const data=(\[.*?\])(?=,cars=|;)/s),D=JSON.parse(m[1]).filter(d=>!only||only.includes(d.model)),L=[...new Map(D.map(d=>{const z=/滾紅/.test(d.color);return [d.model+d.finish+z,[d.model,d.finish,z]]})).values()],miss=L.filter(x=>!M[x[0]]||!F[x[1]]);if(miss.length)throw Error('缺少造型或配色設定：'+JSON.stringify(miss));return bakeAll(L)};
+</script>
