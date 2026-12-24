@@ -172,24 +172,43 @@ async function faces(d){const t=await getImage(picture(d));return [t,t]}
 async function startStudio(){const sheet=await metalReady;for(const d of data){if(!picture(d))textures.set(d.model+d.finish,castFace(d,sheet,(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c}).toDataURL('image/png'))}
 drawGrid();details();pickCar(location.hash==="#street"?0:7,true)}
 function circle(ctx,r,color){ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()}
-function placeRim(ctx,d,s,k,img){
- const angled=Array.isArray(s.fr),[x,y]=k?s.rear:s.front;
- const [mx,my]=angled?(k?s.rr:s.fr):[s.fr,s.fr];
- const ratio=(d.diameter*25.4+22)/(16*25.4+22);
- const rx=(angled?mx:0.70*s.r)*ratio,ry=(angled?my:0.70*s.r)*ratio;
- ctx.save();ctx.translate(x,y);ctx.rotate(((k?s.rt:s.ft)||0)*Math.PI/180);
- ctx.scale(rx,ry);
- const edge=Math.max((mx+1.6)/rx,(my+1.6)/ry,1.022);
- const shade=ctx.createLinearGradient(0,-edge,.15,edge);
- ['#161619','#262629','#191a1e','#27282c','#131416'].forEach((c,i)=>shade.addColorStop(i/4,c));
- circle(ctx,edge,shade);
- for(let j=1.015;j<edge-.01;j+=.039){ctx.strokeStyle='rgba(10,11,13,.32)';ctx.lineWidth=.011;ctx.beginPath();ctx.arc(0,0,j,0,Math.PI*2);ctx.stroke()}
- circle(ctx,1.013,'#08090a');
- ctx.save();circle(ctx,1,'#090909');ctx.clip();ctx.globalAlpha=angled?(k?.67:.77):.87;ctx.drawImage(img,-1,-1,2,2);ctx.restore();
- const glass=ctx.createLinearGradient(-.12,-1,.11,1);
- glass.addColorStop(0,angled?'#070911ac':'#0a0b1070');glass.addColorStop(.3,angled?'#090b113e':'#0a0b1042');glass.addColorStop(.77,'#1010161b');glass.addColorStop(1,'#1414152e');
- circle(ctx,1,glass);
- if(angled){let g=ctx.createLinearGradient(-1,0,1,0);g.addColorStop(0,'#0001');g.addColorStop(.72,'#0000');g.addColorStop(1,'#000a');circle(ctx,1,g)}
+const tireTones=new Map();
+// 從原車照片取胎壁顏色（上、右、下、左），讓補畫的胎壁與照片一致
+function tireTone(i,k,image){
+ const key=i+'-'+k;if(tireTones.has(key))return tireTones.get(key);
+ const s=cars[i],angled=Array.isArray(s.fr),[x,y]=k?s.rear:s.front,[mx,my]=angled?(k?s.rr:s.fr):[s.fr,s.fr];
+ const c=document.createElement('canvas');c.width=s.w;c.height=s.h;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(image,0,0,s.w,s.h);
+ const tone=[-90,0,90,180].map(deg=>{const px=[];
+  for(let t=-14;t<=14;t+=2)for(const r of [1.1,1.13,1.16]){const a=(deg+t)*Math.PI/180,q=g.getImageData(Math.round(x+Math.cos(a)*mx*r),Math.round(y+Math.sin(a)*my*r),1,1).data;px.push([q[0],q[1],q[2]])}
+  px.sort((m,n)=>m[0]+m[1]+m[2]-n[0]-n[1]-n[2]);return px[px.length>>1].map(v=>Math.min(v,64))});
+ tireTones.set(key,tone);return tone
+}
+function placeRim(ctx,d,s,k,img,tone){
+ const angled=Array.isArray(s.fr),[x,y]=k?s.rear:s.front,[mx,my]=angled?(k?s.rr:s.fr):[.7*s.r,.7*s.r];
+ const ratio=(d.diameter*25.4+22)/(16*25.4+22),rx=mx*ratio,ry=my*ratio,rgb=(c,m=1)=>'rgb('+c.map(v=>Math.round(v*m)).join(',')+')';
+ const mix=(a,b)=>a.map((v,i)=>(v+b[i])/2),[top,right,bottom,left]=tone,side=mix(left,right);
+ const ring=(r,w,style,cx=0)=>{ctx.beginPath();ctx.arc(cx,0,r,0,Math.PI*2);ctx.strokeStyle=style;ctx.lineWidth=w;ctx.stroke()};
+ const line=(x0,y0,x1,y1,stops)=>{const g=ctx.createLinearGradient(x0,y0,x1,y1);stops.forEach(([o,c])=>g.addColorStop(o,c));return g};
+ ctx.save();ctx.translate(x,y);ctx.rotate(((k?s.rt:s.ft)||0)*Math.PI/180);ctx.scale(rx,ry);
+ // 胎壁：蓋掉原廠框外緣，外圈淡出接回照片
+ const cover=angled?0:s.fr,edge=Math.max(((cover||mx)+1.6)/rx,((cover||my)+1.6)/ry,1.03);
+ const wall=line(0,-edge,0,edge,[[0,rgb(top)],[.5,rgb(side)],[1,rgb(bottom)]]);
+ circle(ctx,edge,wall);ctx.globalAlpha=.45;ring(edge+.012,.026,wall);ctx.globalAlpha=1;
+ // 胎唇陰影與框緣
+ ring(1.012,.026,'#060607');
+ circle(ctx,1,'#08090a');
+ ctx.save();ctx.beginPath();ctx.arc(0,0,1,0,Math.PI*2);ctx.clip();
+ // 斜角時盤面向車內縮，越靠中心位移越多
+ const dish=angled?-(k?.085:.07):0;
+ if(dish){const steps=40;for(let j=0;j<steps;j++){const r=1-j/steps;ctx.save();ctx.beginPath();ctx.arc(dish*(1-r*r),0,r,0,Math.PI*2);ctx.clip();ctx.drawImage(img,dish*(1-r*r)-1,-1,2,2);ctx.restore()}}
+ else ctx.drawImage(img,-1,-1,2,2);
+ // 光線用乘法疊加，保留輪框本身的顏色
+ ctx.globalCompositeOperation='multiply';
+ circle(ctx,1,line(-.15,-1,.15,1,angled?[[0,'#74767c'],[.35,'#b4b5b9'],[.75,'#d6d5d3'],[1,'#b2b0ae']]:[[0,'#a6a8ad'],[.3,'#e0e1e3'],[.75,'#f6f5f3'],[1,'#d0cecb']]));
+ if(angled)circle(ctx,1,line(-1,0,1,0,[[0,'#fff'],[.6,'#f4f4f4'],[1,k?'#a2a2a4':'#b4b4b6']]));
+ ctx.globalCompositeOperation='source-over';
+ ctx.restore();
+ ring(.991,.014,line(0,-1,0,1,angled?[[0,'#ffffff1c'],[.5,'#ffffff30'],[1,'#ffffff4a']]:[[0,'#ffffff3a'],[.5,'#ffffff30'],[1,'#ffffff55']]));
  ctx.restore();
 }
 const factoryRim=getImage(getComputedStyle(document.querySelector('.factoryPhoto')).backgroundImage.split('"')[1]).then(img=>{const c=document.createElement('canvas');c.width=c.height=494;c.getContext('2d').drawImage(img,653,179,494,494,0,0,494,494);return c});
@@ -207,7 +226,7 @@ async function render(canvas,d,i=paint,v=view,stock=false){
    let sh=ctx.createRadialGradient(0,0,.08,0,0,1);sh.addColorStop(0,'#101016db');sh.addColorStop(.6,'#151519a6');sh.addColorStop(1,'#11111500');circle(ctx,1,sh);ctx.restore();
  }
  ctx.drawImage(image,0,0,car.w,car.h);
- if(stock&&i===0){const f=await factoryRim;for(let k=0;k<2;k++)placeRim(ctx,{diameter:16},car,k,f)}else if(!stock)rims.forEach((img,k)=>placeRim(ctx,d,car,k,img));
+ if(stock&&i===0){const f=await factoryRim;for(let k=0;k<2;k++)placeRim(ctx,{diameter:16},car,k,f,tireTone(i,k,image))}else if(!stock)rims.forEach((img,k)=>placeRim(ctx,d,car,k,img,tireTone(i,k,image)));
  ctx.restore();return canvas
 }
 function freshCanvas(){const c=document.createElement('canvas');c.width=1712;c.height=840;return c}
@@ -339,7 +358,7 @@ $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 list('sizes',b=>b.onclick=()=>{size=Number(b.dataset.size);if(size!==16&&$('fit').value==='stock')$('fit').value='0';selectFilter()});
 list('views',b=>b.onclick=()=>{view=Number(b.dataset.view);show()});
 document.addEventListener('keydown',e=>{if($('modal').open||/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
-$('footer').textContent='2026.12.16　｜　'+'WedsSport / BBS / ADVAN · '+unique(data.map(x=>x.id)).length+' 款 · '+data.length+' 筆尺寸與配色　　試裝圖為造型示意。庫存與實車適配需由店家確認。';
-$('five').onclick=()=>modal('鋼鐵灰 Mazda2 · 原廠 16 吋＋七款 17 吋','<img alt="原廠雙色框與七款 17 吋輪框比較" style="width:100%;margin-top:12px" src="Mazda2-17.jpg?v=oem16">');startStudio();if(location.hash==="#17")$("five").click();
+$('footer').textContent='2026.12.24　｜　'+'WedsSport / BBS / ADVAN · '+unique(data.map(x=>x.id)).length+' 款 · '+data.length+' 筆尺寸與配色　　試裝圖為造型示意。庫存與實車適配需由店家確認。';
+$('five').onclick=()=>modal('鋼鐵灰 Mazda2 · 原廠 16 吋＋七款 17 吋','<img alt="原廠雙色框與七款 17 吋輪框比較" style="width:100%;margin-top:12px" src="Mazda2-17.jpg?v=rim1224">');startStudio();if(location.hash==="#17")$("five").click();
 
 </script></body></html>
